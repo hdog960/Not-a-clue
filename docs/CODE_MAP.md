@@ -1,20 +1,16 @@
 # Code map — `index.html`
 
-The whole game is one HTML file (3,986 lines, about 320 KB): page markup and CSS at the top, then one inline script. Line numbers below are for the current version.
+GitHub Pages serves the game directly from the repository. The HTML loads five classic scripts from [`game/`](../game/) before initializing the original engine. Save data for the expansion lives in `G.village`. `loadState()` supplies defaults when opening an earlier save.
 
-| From line | Section | Original source file |
-|---|---|---|
-| 1 | Page markup, CSS, title screen | `head.html` |
-| 360 | Core utilities, synthesized audio and music, save system (`SAVE_KEY = 'notaclue.save.v1'`, line 541) | `a_core.js` |
-| 583 | Pixel art: everything painted procedurally into one atlas at boot | art module |
-| 1185 | GLOAM 2.5D renderer: sprites in a lit 3D diorama, depth of field, bloom, grading | engine module |
-| 1570 | World: lighting presets, walk grid, actors, scenes | world module |
-| 1820 | World runtime | world module |
-| 2176 | Game state and flow: upgrade table `UPG` (line 2178), `freshState()`, day/evening/night, rush, mail, interactables, objectives | `e_game.js` |
-| 2685 | UI: HUD, dialogs, office, shop, settings, ledger, today's tasks, handbook | `f_ui.js` |
-| 2907 | Tutorial: Old Barnaby's `LESSONS` and coaching | `t_tutorial.js` |
-| 3240 | Mini-games (nine, each with `title` and `short` instructions) | `g1_mini.js` |
-| 3909 | Boot, input and main loop | `h_main.js` |
+| File | Responsibility |
+|---|---|
+| [hollowmere.js](../game/hollowmere.js) | Named arrivals, burial memories, midnight guests, portrait art, Mabel’s lessons, oven cues and village notes |
+| [diner.js](../game/diner.js) | Chalkboard, vent art, named batches, reserved pies and opening service |
+| [parish.js](../game/parish.js) | Pockets, patrol timing, committee mail, memorial placement and the tea cups |
+| [supper.js](../game/supper.js) | Invitations, seating, servings, scene progress, follow-up and weekly recurrence |
+| [regulars.js](../game/regulars.js) | The sisters, their booth and bell, mint for Pudding and the Gazette review |
+
+Inside [`index.html`](../index.html), search for the section comments `PIXEL ART`, `GLOAM 2.5D`, `WORLD RUNTIME`, `GAME STATE & FLOW`, `TUTORIAL`, `MINI-GAMES`, and `BOOT, INPUT & MAIN LOOP`. The village uses the same atlas, WebGL batches, touch interactions, sheets, and Web Audio as the original game.
 
 ## Useful entry points
 - `freshState()` — new-game defaults (20 coins, wage 10, reputation 8).

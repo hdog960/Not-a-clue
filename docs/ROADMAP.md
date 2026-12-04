@@ -1,6 +1,32 @@
 # Hollowmere development roadmap
 
-**Starting point:** v2, commit `c286e0c`. **Next milestone:** the retired baker. The sequence below is a proposed development order. Character details, unlock timing, and content counts are working design choices for playtesting.
+**Implementation status.** All five milestones are playable in the village expansion. The original plan started at commit `c286e0c`. The table records where each milestone enters play.
+
+| Milestone | Playable entry point |
+|---|---|
+| Midnight table | Bury Mabel from day 3, then light the diner lamp at night. Her visit can wait. |
+| House special | Choose a vent with Mabel, use the diner chalkboard, then roll and bake. Mrs. Plum can reserve a serving from a batch with two slices left. |
+| Village gossip | Open evening service from day 3 after night digging has drawn attention. A pumpkin story buys two quiet nights and a committee letter. |
+| Memorial | Bury Alf from day 5, open the parcel beside his plot, and turn the bench east. Come back after sunrise. |
+| Absent Friends | Meet Cecil at the midnight lamp after his burial from day 6. His invitation gives three days to prepare for the first supper. Further suppers recur every seven days. |
+
+The Purl sisters, their booth and bell, Pudding’s mint visit, and the Gazette’s personalized review continue the village stories. Existing saves pick up named arrivals at their next eligible job. [Code map](CODE_MAP.md)
+
+## Playtest record
+
+A fresh game ran through Barnaby’s opening, the first burial, night work, evening service, and Mabel’s day-three funeral and first visit. Browser checks also loaded a save from the previous build in the middle of a burial. Later scenes used prepared saves and simulated some mini-game results to reach choices on both branches.
+
+| Story | What the browser checks exercised |
+|---|---|
+| Mabel and the special | Postpone a visit, return, pick a vent, bake the special, and earn Mabel’s oven help. Save and reload a named recipe. Honor Mrs. Plum’s reservation or take the double offer. |
+| Constable Pockets | Follow the patrol change across two nights, receive the committee letter once, and resolve the visit. |
+| Alf’s bench | Turn the bench, return after sunrise, and inspect the cups after plot reuse. Check walking routes for both bench positions at all twenty plots. |
+| Absent Friends | Try both of Cecil’s seatings, reload during supper, open ordinary service afterward, and skip ahead to the next invitation. |
+| Later regulars | Follow the Purl sisters through their visits and give the Gazette critic a named pie to review. |
+
+Chromium phone emulation caught a second tap event that closed a sheet as soon as it opened. After the fix, touchscreen taps reached the lamp, chalkboard, and cups in the rendered world. The tests covered portrait and landscape. Physical iPhone Safari and whether players voluntarily return over several real days remain unverified.
+
+Run the five saved-state regression tests with `node --test tests/village.test.cjs`.
 
 **Design goal.** By the time the player knows how to run a day, they should have a personal reason to start another one. A promise from last night, a pie someone asked for, or a small change at a familiar grave can do that work. Give each new feature a setup the player can notice, a choice they can make, and a later moment when Hollowmere remembers.
 
@@ -51,7 +77,7 @@ Introduce the organist through a midnight visit first. Once several ghosts quali
 
 **Ready when** the invitation works on a continuing save, the selected guest and dish appear, two seating choices produce recognizably different evenings, and ordinary service resumes afterward.
 
-## Development handoff
+## Original development sequence
 
 - **First work session:** Build and play just the baker's burial and first lamp encounter. The stopping point is Ivy walking home with a promise for tomorrow. Finish that encounter before expanding the menu or writing a second guest.
 - **Code entry points:** Start with `notifyJob()` and `payBurial()` for the funeral, `interactables()` for the lamp, and `freshState()`, `loadState()`, and `saveGame()` for story progress. The kitchen hooks are `usePieTable()` and `useOven()`. [Code map](CODE_MAP.md)

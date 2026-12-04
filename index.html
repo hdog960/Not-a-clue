@@ -293,6 +293,15 @@ body.mg-on #toasts{display:none}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+.chalk-special{display:flex;align-items:center;gap:14px;padding:14px 16px;background:#253936;color:#fff1c9;border:3px solid #92724b;border-radius:6px}
+.chalk-special img{width:54px;image-rendering:pixelated}.chalk-special b{font:26px var(--display);overflow-wrap:anywhere}.chalk-special small{display:block}
+.recipe-form{display:grid;gap:10px;margin:14px 0}.recipe-form label{display:grid;gap:4px;color:var(--ink-soft)}
+.recipe-form input,.recipe-form select,.village-page select{font:inherit;font-size:17px;color:var(--ink);background:var(--panel-2);padding:9px;border:1px solid var(--rim);border-radius:8px;min-height:44px;min-width:0;user-select:text}
+.village-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:15px}
+.village-actions .btn{min-height:44px}
+.guest-line{display:flex;align-items:center;gap:14px}
+.guest-line img{width:56px;flex:none;image-rendering:pixelated}
+.village-page p{line-height:1.4}
 </style>
 </head>
 <body>
@@ -356,6 +365,11 @@ body.mg-on #toasts{display:none}
   </div>
 </div>
 <div id="err"></div>
+<script src="game/hollowmere.js"></script>
+<script src="game/diner.js"></script>
+<script src="game/parish.js"></script>
+<script src="game/supper.js"></script>
+<script src="game/regulars.js"></script>
 <script>
 'use strict';
 /* =========================================================================
@@ -443,6 +457,10 @@ const AU = {
 };
 
 const SFX = {
+  pastryWhistle() {
+    AU.tone(1175, 0.18, { vol: 0.12, to: 1568 });
+    AU.tone(1568, 0.3, { vol: 0.09, delay: 0.17, to: 1397 });
+  },
   tap() { AU.tone(880, 0.06, { type: 'triangle', vol: 0.07, to: 1200 }); },
   step() { AU.noise(0.05, { f: 650, vol: 0.035 }); },
   dig() { AU.noise(0.2, { f: 520, fto: 170, vol: 0.34, q: 1.2 }); AU.tone(95, 0.14, { vol: 0.22, to: 50 }); },
@@ -1154,7 +1172,7 @@ function buildArt() {
   A.cv = document.createElement('canvas'); A.cv.width = A.W; A.cv.height = A.H;
   A.g = A.cv.getContext('2d');
   A.g.imageSmoothingEnabled = false;
-  paintPeople(); paintPortraits(); paintWorld(); paintIcons(); paintFX();
+  paintPeople(); paintPortraits(); paintWorld(); paintIcons(); paintFX(); paintVillage(); paintRecipePies(); paintParish();
   const img = A.g.getImageData(0, 0, A.W, A.H), d = img.data, W = A.W;
   for (const [rc, col] of A.outl) {
     const [cr, cg, cb] = hex2rgb(col), set = [];
@@ -1872,7 +1890,7 @@ function updateWorld(dt) {
   if (iv.moving) { iv.stepT += dt; if (iv.stepT > 0.33) { iv.stepT = 0; AU.play('step'); } }
   const lt = W.trail[W.trail.length - 1];
   if (!lt || Math.hypot(lt[0] - iv.x, lt[1] - iv.z) > 0.08) { W.trail.push([iv.x, iv.z]); if (W.trail.length > 60) W.trail.shift(); }
-  updateCat(dt); updateRavens(dt); updateGhosts(dt); updateHearse(dt); updateCop(dt);
+  updateCat(dt); sistersPassing(dt); updateRavens(dt); updateGhosts(dt); updateHearse(dt); updateCop(dt);
   W.npcs.forEach(a => a.update(dt)); W.mourners.forEach(a => { a.update(dt); if (a.fading) { a.alpha -= dt * 1.2; } });
   W.mourners = W.mourners.filter(a => a.alpha > 0);
   W.barnaby.ph += dt; W.barnaby.x += (W.barnaby.tx - W.barnaby.x) * Math.min(1, dt * 1.5); W.barnaby.z += (W.barnaby.tz - W.barnaby.z) * Math.min(1, dt * 1.5);
@@ -1884,6 +1902,7 @@ function updateWorld(dt) {
 function updateCat(dt) {
   const c = W.cat, iv = W.ivy; c.update(dt); c.t -= dt;
   if (c.path) { c.sit = false; return; }
+  if (mintForPudding()) return;
   const d = Math.hypot(iv.x - c.x, iv.z - c.z);
   if (d > 3.0 && c.t <= 0) { const a = Math.random() * TAU; c.walkTo(iv.x + Math.cos(a) * 1.1, iv.z + 0.5 + Math.sin(a) * 0.6); c.t = 0.5; }
   else if (c.t <= 0) { if (Math.random() < 0.3) { const a = Math.random() * TAU; c.walkTo(iv.x + Math.cos(a) * 1.7, iv.z + Math.sin(a) * 1.1); } else c.sit = true; c.t = 3 + Math.random() * 4; }
@@ -1916,7 +1935,7 @@ function updateCop(dt) {
   const c = W.cop;
   c.vis = W.sceneName === 'out' && G.phase === 'night';
   if (!c.vis) return;
-  c.x += c.dirX * c.speed * dt; c.dir = c.dirX > 0 ? 'r' : 'l'; c.moving = true; c.anim += dt * 2.6;
+  c.x += c.dirX * c.speed * dt * (quietPatrol() ? 0.65 : 1); c.dir = c.dirX > 0 ? 'r' : 'l'; c.moving = true; c.anim += dt * 2.6;
   if (c.x > 34) c.dirX = -1; if (c.x < -3) c.dirX = 1;
 }
 // ---------- the hearse ----------
@@ -2029,6 +2048,7 @@ function drawCat() {
   fxGround(E.B.shadow, FXT.r.soft, c.x, c.z + 0.03, 0.75, 0.3, 0.015, [0, 0, 0, 0.3]);
 }
 function drawOut() {
+  drawParish();
   const B = E.B, R = FXT.r, en = E.env, ph = G.phase;
   // plots
   for (const p of G.plots) {
@@ -2092,14 +2112,16 @@ function drawOut() {
   for (const l of S.lights) if (l.r > 5) fxQuad(B.add, R.glow, l.x, l.y + 0.05, l.z + 0.1, 1.9, 1.9, [l.c[0], l.c[1] * 0.92, l.c[2] * 0.8, 0.28 * en.ls * l.f]);
 }
 function drawIn() {
+  drawVillageInn(); drawSupper(); eveningBooth();
+  if (G.village.rumor?.resolved === 'judge') addSprite(E.B.spr, 'rosette', 0.49, 1.18, 6.42);
   const B = E.B, R = FXT.r;
-  for (let i = 0; i < Math.min(G.pies, 8); i++) addSprite(B.spr, 'pie', 2.0 + (i % 4) * 0.42 + (i >= 4 ? 0.21 : 0), 1.0, 4.95 - (i >= 4 ? 0.06 : 0), { s: 0.9 });
+  for (let i = 0; i < Math.min(G.pies, 8); i++) addSprite(B.spr, pieSprite(caseRecipe(i)), 2.0 + (i % 4) * 0.42 + (i >= 4 ? 0.21 : 0), 1.0, 4.95 - (i >= 4 ? 0.06 : 0), { s: 0.9 });
   for (let i = 0; i < Math.min(G.sacks.length, 3); i++) { addSprite(B.spr, 'sack', 0.75 + i * 0.5, 0, 1.25 + (i % 2) * 0.15); }
   if (G.mince > 0) { addSprite(B.spr, 'pie', 4.1, 1.0, 0.75, { s: 0.8, col: [1, 0.55, 0.55, 1] }); }
   if (G.unbaked > 0) for (let i = 0; i < Math.min(G.unbaked, 3); i++) addSprite(B.spr, 'pie', 6.6 + i * 0.4, 1.0, 0.8, { s: 0.8, col: [1, 0.95, 0.8, 1] });
   for (const t of RUSH.tables || []) for (const s of t.seats) {
     if (s.dirty) addSprite(B.spr, 'plate', s.x, 0.95, t.z - 0.05, { s: 0.9 });
-    if (s.cust && s.cust.state === 'eat') addSprite(B.spr, 'pie', s.x, 0.95, t.z - 0.03, { s: 0.9 });
+    if (s.cust && s.cust.state === 'eat') addSprite(B.spr, pieSprite(s.cust.recipe), s.x, 0.95, t.z - 0.03, { s: 0.9 });
   }
   for (const c of W.customers) drawPersonA(c);
   const l = W.scene.lights;
@@ -2120,13 +2142,13 @@ function drawOverlays() {
     for (const c of W.customers) {
       const p = E.project(c.x, 2.15, c.z);
       if (c.state === 'wait') {
-        ovSprite('bubble', p[0], p[1], k); ovSprite('pie', p[0], p[1] - k * 5, k);
+        ovSprite('bubble', p[0], p[1], k); ovSprite(pieSprite(RUSH.tray?.[0] || G.village.stock[0]?.recipe), p[0], p[1] - k * 5, k);
         const f = clamp(c.pat / c.patMax, 0, 1), bw = 16 * k, col = f > 0.5 ? [0.55, 0.85, 0.45, 1] : f > 0.25 ? [0.95, 0.75, 0.3, 1] : [0.95, 0.35, 0.3, 1];
         ovRect(p[0] - bw / 2 - 1, p[1] + 2, bw + 2, k + 2, [0.1, 0.08, 0.12, 0.85]); ovRect(p[0] - bw / 2, p[1] + 3, bw * f, k, col);
       } else if (c.state === 'eat') { ovSprite('heart', p[0] + Math.sin(W.t * 4 + c.x) * 4, p[1] - (W.t * 18 % 14), k); }
       else if (c.state === 'angry') ovSprite('angry', p[0], p[1], k);
     }
-    if (RUSH.hand > 0) { const p = E.project(W.ivy.x, 2.3, W.ivy.z); for (let i = 0; i < RUSH.hand; i++) ovSprite('pie', p[0] + (i - (RUSH.hand - 1) / 2) * 11 * k / 2, p[1], k); }
+    if (RUSH.hand > 0) { const p = E.project(W.ivy.x, 2.3, W.ivy.z); for (let i = 0; i < RUSH.hand; i++) ovSprite(pieSprite(RUSH.tray[i]), p[0] + (i - (RUSH.hand - 1) / 2) * 11 * k / 2, p[1], k); }
   }
 }
 function drawWorld() {
@@ -2198,7 +2220,7 @@ const UPG = [
 ];
 function freshState() {
   return {
-    v: 1, day: 1, phase: 'title', coins: 20, pies: 0, pieQ: 0.6, rep: 8, sus: 0, wage: 10,
+    village: newVillage(), v: 1, day: 1, phase: 'title', coins: 20, pies: 0, pieQ: 0.6, rep: 8, sus: 0, wage: 10,
     up: {}, plots: makePlots(), job: null, jobsLeft: 0, jobsDone: 0, inbox: [], unread: 0, ringing: false,
     carry: null, sackInfo: null, sacks: [], mince: 0, minceQ: 0.6, unbaked: 0, unbakedQ: 0.6, nightLocks: {},
     stats: { buried: 0, served: 0, baked: 0, exhumed: 0, earned: 0 },
@@ -2220,11 +2242,19 @@ function saveGame() {
   if (G.phase === 'title') return;
   G.savedAt = Date.now();
   const s = JSON.parse(JSON.stringify(G)); s.ringing = false;
+  if (RUSH.active && G.phase === 'evening') {
+    const unsettled = RUSH.tray.concat(W.customers.filter(c => c.state === 'eat').map(c => c.recipe));
+    s.pies += unsettled.length;
+    for (const recipe of unsettled) putRecipe(s.village.stock, recipe, 1);
+    s.today.sales += RUSH.earned; s.today.tips += RUSH.tips;
+    s.today.served += RUSH.served; s.stats.served += RUSH.served;
+  }
   Store.save(s);
 }
 function loadState(s) {
   const base = freshState();
   G = Object.assign(base, s);
+  G.village = Object.assign(newVillage(), s.village || {});
   G.up = s.up || {}; G.settings = Object.assign({ sfx: true, music: true }, s.settings || {});
   G.tut = Object.assign({ on: true, done: {}, mg: {}, complete: false }, s.tut || {}); G.tut.done = G.tut.done || {}; G.tut.mg = G.tut.mg || {};
   G.today = s.today || null; if (!G.today) resetToday(); if (G.today.dons === undefined) G.today.dons = 0;
@@ -2275,7 +2305,7 @@ function startDay() {
   G.phase = 'day'; resetToday(); G.job = null; G.carry = null; G.nightLocks = {}; G.ringing = false; W.coffin = null; W.mourners = [];
   G.jobsLeft = jobsForDay(); G.jobsDone = 0;
   goScene('out', 20.6, 18.05, 'd'); MUSIC.play('day');
-  dailyMail(); UI.hud(); updateObjective(); saveGame();
+  dailyMail(); villageMorning(); UI.hud(); updateObjective(); saveGame();
   const go = () => scheduleJob(1.6, true);
   if (G.day === 1 && !G.flags.intro) {
     G.flags.intro = true;
@@ -2291,7 +2321,7 @@ function startDay() {
       { who: 'Constable Pockets', text: 'I inspected your kitchen. Found nothing but pies. I ate two, as evidence.' },
       { who: 'Constable Pockets', text: 'Case closed! For now. Keep the noise down.' },
       { who: 'Ivy', mood: 'w', text: '...Yes, Constable.' }
-    ], () => { G.pies = Math.max(0, G.pies - 2); UI.hud(); go(); }));
+    ], () => { for (let i = 0; i < 2 && G.pies; i++) { takeRecipe(G.village.stock); G.pies--; } UI.hud(); go(); }));
   } else go();
 }
 // waits while the tutorial is mid-lesson, then sends the next call or email
@@ -2312,7 +2342,7 @@ let ringTimer = null;
 function ringLoop() { clearTimeout(ringTimer); if (!G.ringing) return; AU.play('ring'); ringTimer = setTimeout(ringLoop, 2800); }
 function notifyJob() {
   if (G.jobsLeft <= 0 || G.phase !== 'day') return;
-  const dec = genDeceased(); if (!G.firstName) G.firstName = dec.name;
+  const dec = nextArrival(); if (!G.firstName) G.firstName = dec.name;
   const call = (G.day === 1 || Math.random() < 0.5) && !TUT.wantEmail();
   G.job = { stage: 'notice', dec, plot: -1, kind: false, scores: {} };
   if (call) { G.ringing = true; addMsg({ type: 'call', from: 'Grimsby & Sons', subject: 'Incoming call', dec }); ringLoop(); toast('The office phone is ringing', 'phoneIco'); }
@@ -2397,6 +2427,7 @@ function payBurial() {
   const wage = G.wage;
   addCoins(wage + prof + tips); G.today.wage += wage; G.today.dons += tips + prof; G.stats.buried++; G.today.buried++;
   G.rep = clamp(G.rep + 1, 0, 100);
+  rememberBurial(j);
   dismissMourners();
   toast(`Parish wage: ${wage} coins`, 'i_coin'); later(1.0, () => toast(`Mourners' donations: ${tips + prof}`, 'i_coin'));
   G.job = null; G.jobsLeft--; G.jobsDone++;
@@ -2431,14 +2462,14 @@ function useCottage() {
   const ph = G.phase, j = G.job;
   if (ph === 'night') return UI.confirm('Go to bed?', 'The night ends and a new day begins.', 'Sleep', endDay);
   if (ph === 'day' && !j && G.jobsLeft <= 0) {
-    if (G.pies > 0) return UI.confirm('Rest until nightfall?', 'You have pies to sell. Not a Clue opens this evening if you head over first.', 'Skip to night', toNight);
+    if (serviceStock() > 0) return UI.confirm('Rest until nightfall?', 'You have pies to sell. Not a Clue opens this evening if you head over first.', 'Skip to night', toNight);
     return UI.confirm('Rest until nightfall?', 'No pies to sell tonight. Put your feet up until dark.', 'Rest', toNight);
   }
   UI.openOffice();
 }
 function useResto() {
   if (G.carry === 'coffin') return toast('Not with a coffin in tow.');
-  if (G.phase === 'day' && !G.job && G.jobsLeft <= 0 && G.pies > 0) return toEvening();
+  if (G.phase === 'day' && !G.job && G.jobsLeft <= 0 && serviceStock() > 0) return prepareEvening();
   enterInn();
 }
 function enterInn() {
@@ -2449,7 +2480,7 @@ function enterInn() {
       W.lockInput = true;
       later(0.7, () => W.ivy.walkTo(1.3, 1.6, () => { G.sacks.push(G.sackInfo || { fresh: 0 }); G.sackInfo = null; G.carry = null; AU.play('thud'); W.lockInput = false; updateObjective(); saveGame(); toast('Into the pantry it goes', 'sack'); }));
     }
-    if (G.phase === 'evening' && !RUSH.active && !RUSH.done) later(0.8, startRush);
+    if (G.phase === 'evening' && !RUSH.active && !RUSH.done) later(0.8, openingGuests);
     updateObjective();
   });
 }
@@ -2475,13 +2506,24 @@ function useGrinder() {
 }
 function usePieTable() {
   if (G.mince <= 0) return toast(G.unbaked > 0 ? 'The pies are ready for the oven.' : 'Nothing to fill the pies with. Yet.');
-  MG.open('pie', { n: G.mince }, s => { G.unbakedQ = (G.minceQ + s) / 2; G.unbaked += G.mince; G.mince = 0; updateObjective(); saveGame(); });
+  const recipe = doughRecipe();
+  if (G.unbaked && !sameRecipe(G.village.dough, recipe)) return toast('The previous recipe is waiting at the oven.', 'pie');
+  MG.open('pie', { n: G.mince }, score => {
+    const batchQuality = (G.minceQ + score) / 2;
+    G.unbakedQ = (G.unbakedQ * G.unbaked + batchQuality * G.mince) / (G.unbaked + G.mince);
+    G.village.dough = recipe;
+    G.unbaked += G.mince;
+    G.mince = 0;
+    updateObjective();
+    saveGame();
+  });
 }
 function useOven() {
   if (G.unbaked <= 0) return toast('The oven ticks and glows.');
   MG.open('bake', { n: G.unbaked }, s => {
     const n = G.unbaked, q = clamp((G.unbakedQ * 0.6 + s * 0.4), 0.05, 1);
     G.pieQ = G.pies > 0 ? (G.pieQ * G.pies + q * n) / (G.pies + n) : q;
+    finishStoryBake(G.village.dough, n);
     G.pies += n; G.unbaked = 0; G.today.baked += n; G.stats.baked += n;
     toast(`${n} mystery meat pies ready`, 'i_pie'); UI.hud(true); updateObjective(); saveGame();
     if (!G.flags.firstBake) { G.flags.firstBake = true; later(0.8, () => UI.dialog([{ who: 'Ivy', mood: 'h', text: 'Mystery meat pies. Golden, flaky, and nobody will have a clue.' }, { who: 'Pudding', text: 'Mrrrrp.' }])); }
@@ -2493,15 +2535,18 @@ function useCat() {
 }
 
 // ---------- phases ----------
+function prepareEvening() { if (supperDue()) supperBook(); else toEvening(); }
 function toEvening() {
+  RUSH.done = false; RUSH.tables = []; RUSH.hand = 0; RUSH.tray = [];
   G.phase = 'evening';
   UI.fade('Evening', 'Not a Clue opens its doors', () => { goScene('inn', 5.5, 12.15, 'u'); MUSIC.play('evening'); UI.hud(); updateObjective(); saveGame(); }, () => {
-    const go = () => startRush();
+    const go = () => openingGuests();
     if (!G.flags.firstEve) { G.flags.firstEve = true; const lines = [{ who: 'Ivy', mood: 'h', text: 'Doors open! Let us see what Hollowmere thinks of my... special recipe.' }]; if (!TUT.enabled()) lines.push({ who: 'Ivy', mood: 'n', text: 'Tap the display case to grab a pie, then tap a hungry diner. Clear the plates when they leave.' }); UI.dialog(lines, go); }
     else later(0.5, go);
   });
 }
 function toNight() {
+  RUSH.tables = []; W.customers = [];
   G.phase = 'night'; G.job = null;
   UI.fade('Night ' + G.day, G.day === 1 ? 'The fog rolls in' : 'Time for the secret ingredient', () => {
     if (W.sceneName === 'inn') goScene('out', 27.3, 17.7, 'd'); else goScene('out', 20.6, 18.05, 'd');
@@ -2533,7 +2578,7 @@ function startRush() {
   const nT = 3 + (G.up.tables || 0);
   RUSH.tables = TABLES.slice(0, nT).map(([x, z]) => ({ x, z, seats: [{ x: x - 0.55, cust: null, dirty: false }, { x: x + 0.55, cust: null, dirty: false }] }));
   RUSH.toSpawn = Math.min(14, 2 + nT + (G.up.sign ? 2 : 0) + Math.floor(G.rep / 25));
-  Object.assign(RUSH, { spawnT: 0.8, hand: 0, active: true, done: false, served: 0, earned: 0, tips: 0, left: 0, soldOut: false, cleaned: 0 });
+  Object.assign(RUSH, { tray: [], spawnT: 0.8, hand: 0, active: true, done: false, served: 0, earned: 0, tips: 0, left: 0, soldOut: false, cleaned: 0 });
   W.customers = []; updateObjective();
 }
 function freeSeat() { const s = []; RUSH.tables.forEach(t => t.seats.forEach(st => { if (!st.cust && !st.dirty) s.push([t, st]); })); return s.length ? pick(s) : null; }
@@ -2577,8 +2622,9 @@ function updateRush(dt) {
   if (RUSH.toSpawn <= 0 && W.customers.length === 0) endRush();
 }
 function serveCustomer(c) {
+  c.recipe = RUSH.tray.shift();
   RUSH.hand--; c.state = 'eat'; c.eatT = 3.2; AU.play('eat');
-  floatLabel(pick(DINER_LINES), c.x, 2.5, c.z); burst(c.x, 1.4, c.z + 0.3, 6, [1, 0.55, 0.65, 1], 1.2);
+  floatLabel(c.recipe ? c.recipe.name + '! My favourite.' : pick(DINER_LINES), c.x, 2.5, c.z); burst(c.x, 1.4, c.z + 0.3, 6, [1, 0.55, 0.65, 1], 1.2);
   if (RUSH.hand <= 0 && G.pies <= 0) updateRush(0);
 }
 function useTable(t) {
@@ -2589,12 +2635,16 @@ function useTable(t) {
   if (waiting.length) return toast('Grab a pie from the display case first.', 'i_pie');
 }
 function useDisplay() {
+  if (G.phase === 'evening' && !RUSH.active && !RUSH.done) return openingGuests();
   if (!RUSH.active) return toast(G.pies ? `${G.pies} pies in the case, warm and mysterious.` : 'The display case is empty.', 'i_pie');
   const cap = G.up.tray ? 3 : 1, take = Math.min(cap - RUSH.hand, G.pies);
   if (take <= 0) return toast(G.pies ? 'Your hands are full.' : 'The case is empty.');
+  for (let i = 0; i < take; i++) RUSH.tray.push(takeRecipe(G.village.stock));
   RUSH.hand += take; G.pies -= take; AU.play('pop'); UI.hud();
 }
 function endRush() {
+  for (const recipe of RUSH.tray) putRecipe(G.village.stock, recipe, 1);
+  RUSH.tray = [];
   RUSH.active = false; RUSH.done = true; G.pies += RUSH.hand; RUSH.hand = 0; G.today.rush = true;
   G.today.sales += RUSH.earned; G.today.tips += RUSH.tips; G.today.served += RUSH.served; G.stats.served += RUSH.served;
   UI.hud(); saveGame();
@@ -2626,6 +2676,8 @@ function interactables() {
     if (RUSH.active) RUSH.tables.forEach(t => Lst.push({ id: 'table', x: t.x, z: t.z, w: 2.2, h: 1.7, dz: 0.6, ax: t.x, az: t.z + 0.8, pri: 1, use: () => useTable(t) }));
   }
   if (W.cat.vis) Lst.push({ id: 'cat', x: W.cat.x, z: W.cat.z, w: 0.8, h: 0.7, dz: 0.2, use: useCat });
+  storyInteractions(Lst);
+  parishInteractions(Lst);
   return Lst;
 }
 function objectiveTargets() {
@@ -2638,10 +2690,10 @@ function objectiveTargets() {
         else if (j.stage === 'gate' && W.coffin) add(W.coffin.x, 1.6, W.coffin.z);
         else if (j.stage === 'carry') emptyPlots().forEach(p => add(p.x + 0.5, 1.35, p.z + 0.5));
         else if (j.plot >= 0 && ['dig', 'lower', 'carve', 'service'].includes(j.stage)) { const p = G.plots[j.plot]; add(p.x + 0.5, 1.7, p.z + 0.4); }
-      } else if (G.jobsLeft <= 0) add(G.pies > 0 ? 27.3 : 20.6, G.pies > 0 ? 3.1 : 2.95, 16.62);
+      } else if (G.jobsLeft <= 0) add(serviceStock() > 0 ? 27.3 : 20.6, serviceStock() > 0 ? 3.1 : 2.95, 16.62);
     } else if (ph === 'evening') add(27.3, 3.1, 16.62);
     else if (ph === 'night') {
-      if (G.carry === 'sack' || G.sacks.length || G.mince > 0 || G.unbaked > 0) add(27.3, 3.1, 16.62);
+      if (lampIsWaiting() || G.carry === 'sack' || G.sacks.length || G.mince > 0 || G.unbaked > 0) add(27.3, 3.1, 16.62);
       else { const f = freshGraves(); if (f.length) f.forEach(p => add(p.x + 0.5, 1.7, p.z + 0.4)); else add(20.6, 2.95, 16.62); }
     }
   } else {
@@ -2650,6 +2702,8 @@ function objectiveTargets() {
     else if (G.mince > 0) add(5.7, 2.25, 0.6);
     else if (G.unbaked > 0) add(9.5, 2.95, 1.62);
     else if (RUSH.active) { if (RUSH.hand === 0 && G.pies > 0 && waitingCustomers()) add(3.2, 2.5, 5.0); }
+    else if (lampIsWaiting()) add(2, 1.8, 8.2);
+    else if (ph === 'evening' && !RUSH.done) add(3.2, 2.5, 5);
     else if (ph !== 'evening' || RUSH.done) add(5.5, 1.1, 12.7);
   }
   return T;
@@ -2667,14 +2721,15 @@ function objectiveText() {
       default: return 'Tap the grave to keep working.';
     }
     if (G.jobsLeft > 0) return 'Waiting for the next call.';
-    if (W.sceneName === 'inn') return G.pies > 0 ? 'Head outside, then tap the door to open for the evening.' : 'Nothing to sell yet. Rest at the cottage until nightfall.';
-    return G.pies > 0 ? 'Burials done. Open Not a Clue for the evening.' : 'Burials done. Rest at the cottage until nightfall.';
+    if (W.sceneName === 'inn') return serviceStock() > 0 ? 'Head outside, then tap the door to open for the evening.' : 'Nothing to sell yet. Rest at the cottage until nightfall.';
+    return serviceStock() > 0 ? 'Burials done. Open Not a Clue for the evening.' : 'Burials done. Rest at the cottage until nightfall.';
   }
-  if (ph === 'evening') { if (W.sceneName !== 'inn') return 'Head inside Not a Clue.'; if (RUSH.active) return RUSH.hand ? 'Tap a hungry diner to serve them.' : 'Tap the display case to grab a pie.'; return 'Closing up for the night.'; }
+  if (ph === 'evening') { if (W.sceneName !== 'inn') return 'Head inside Not a Clue.'; if (!RUSH.active && !RUSH.done) return 'Tap the display case to welcome your diners.'; if (RUSH.active) return RUSH.hand ? 'Tap a hungry diner to serve them.' : 'Tap the display case to grab a pie.'; return 'Closing up for the night.'; }
   if (G.carry === 'sack') return 'Haul the sack into the kitchen at Not a Clue.';
   if (G.sacks.length) return W.sceneName === 'inn' ? 'Feed the grinder.' : 'Head to the kitchen at Not a Clue.';
   if (G.mince > 0) return W.sceneName === 'inn' ? 'Roll out the pies at the pie table.' : 'Head to the kitchen at Not a Clue.';
   if (G.unbaked > 0) return W.sceneName === 'inn' ? 'Bake the pies in the oven.' : 'Head to the kitchen at Not a Clue.';
+  if (lampIsWaiting()) return W.sceneName === 'inn' ? 'A visitor is waiting. Tap the table lamp, or carry on with your night.' : 'The diner lamp is flickering. Someone has come to supper.';
   if (freshGraves().length) return W.sceneName === 'inn' ? 'Head out to the cemetery. Quietly.' : 'Dig up a fresh grave. Quietly.';
   return W.sceneName === 'inn' ? 'All done. Head home to bed.' : 'All done. Go to bed at the cottage.';
 }
@@ -2752,7 +2807,7 @@ const UI = {
   },
   // ---------- sheets ----------
   sheet(title, html, tabs, kind) { $('sheetTitle').textContent = title; $('sheetTabs').innerHTML = tabs || ''; $('sheetBody').innerHTML = html; $('sheetBody').scrollTop = 0; if (!this.sheetOpen) this.sheetT = performance.now(); $('sheet').classList.remove('hidden'); this.sheetOpen = true; this.kind = kind || null; },
-  closeSheet() { $('sheet').classList.add('hidden'); this.sheetOpen = false; this.kind = null; this.mailView = null; this.hud(); updateObjective(); },
+  closeSheet() { if (this.kind === 'village' && W.sceneName === 'inn') W.focus = null; $('sheet').classList.add('hidden'); this.sheetOpen = false; this.kind = null; this.mailView = null; this.hud(); updateObjective(); },
   confirm(title, text, ok, onOk) {
     this.sheet(title, `<p>${text}</p><div class="row-btns"><button class="btn" id="cOk">${ok}</button><button class="btn ghost" id="cNo">Not yet</button></div>`, '', 'confirm');
     $('cOk').onclick = () => { AU.play('tap'); this.closeSheet(); onOk(); };
@@ -2829,13 +2884,14 @@ const UI = {
     h += sec('Morning', 'day', total > 0
       ? task(G.jobsDone >= total, `Bury today's arrivals (${G.jobsDone} of ${total})`, 'Answer the office, collect the coffin at the gate, then dig, lower, carve and hold the service.')
       : task(false, 'No burials today', 'Every plot is taken. New plot rows in the shop make room.', true));
-    h += sec('Evening', 'evening', G.pies > 0 || t.rush
-      ? task(!!t.rush, 'Serve pies at Not a Clue', t.rush ? `${t.served} ${t.served === 1 ? 'diner' : 'diners'} served tonight.` : `Open the restaurant once the burials are done. ${G.pies} ${G.pies === 1 ? 'pie' : 'pies'} ready.`)
+    h += sec('Evening', 'evening', serviceStock() > 0 || t.rush
+      ? task(!!t.rush, 'Serve pies at Not a Clue', t.rush ? `${t.served} ${t.served === 1 ? 'diner' : 'diners'} served tonight.` : `Open the restaurant once the burials are done. ${serviceStock()} ${serviceStock() === 1 ? 'serving' : 'servings'} ready.`)
       : task(false, 'Nothing to sell yet', 'Bake pies tonight and open the restaurant tomorrow evening.', true));
     h += sec('Night', 'night',
       task(t.exhumed > 0, 'Dig up a fresh grave', fresh || t.exhumed ? 'Quietly. Hide whenever the lantern comes your way.' : 'Fill a grave in the morning first.', !fresh && !t.exhumed) +
       task(t.baked > 0, 'Grind, roll and bake the pies', 'In the kitchen at Not a Clue.') +
       task(false, 'Go to bed', "At the cottage. You'll see the day's ledger."));
+    h += villageNotes();
     h += '</div><div class="row-btns" style="margin-top:14px"><button class="btn ghost" id="hbOpen">Open the handbook</button></div>';
     this.sheet("Today's tasks", h, '', 'today');
     $('hbOpen').onclick = () => { AU.play('tap'); this.openHandbook(); };
@@ -3636,7 +3692,8 @@ MGDEF.exhume = {
   howto: 'Hold anywhere to dig. Let go to duck behind the headstone whenever the constable sweeps his lantern past. An owl hoots just before he comes.',
   init(st, p) {
     Object.assign(st, { prog: 0, hold: false, spot: 0, freeze: 0, beam: { on: false, x: 0, dir: 1 }, next: 2.6, warned: false, side: 1, phase: 'dig', haul: 0, anim: 0, snd: 0 });
-    st.bw = 64 - 15 * (G.up.fog || 0); st.rate = 0.085 + 0.035 * (G.up.spade || 0); st.gy = Math.round(MG.H * 0.58); st.cx = Math.round(MG.W / 2 - 14); st.ix = st.cx + 40; st.motif = p.motif || pick(Object.keys(MOTIF));
+    if (quietPatrol()) st.next += 2;
+    st.bw = (quietPatrol() ? 43 : 64) - 15 * (G.up.fog || 0); st.rate = 0.085 + 0.035 * (G.up.spade || 0); st.gy = Math.round(MG.H * 0.58); st.cx = Math.round(MG.W / 2 - 14); st.ix = st.cx + 40; st.motif = p.motif || pick(Object.keys(MOTIF));
     st.wisps = Array.from({ length: 7 }, () => ({ x: Math.random() * MG.W, y: MG.H * (0.35 + Math.random() * 0.5), s: 18 + Math.random() * 20, v: 4 + Math.random() * 6 }));
     const [cv, g] = mgCanvas(MG.W, MG.H), W = MG.W, H = MG.H, r = mulberry32(31);
     GRAD(g, 0, 0, W, H * 0.4, '#0c1020', '#1d2a3a', 7);
@@ -3657,7 +3714,7 @@ MGDEF.exhume = {
     if (!st.beam.on && st.next <= 0) { st.beam.on = true; st.beam.dir = -st.side; st.beam.x = st.side < 0 ? -st.bw : MG.W + st.bw; st.warned = false; }
     if (st.beam.on) {
       st.beam.x += st.beam.dir * 54 * dt;
-      if ((st.beam.dir > 0 && st.beam.x > MG.W + st.bw) || (st.beam.dir < 0 && st.beam.x < -st.bw)) { st.beam.on = false; st.beams = (st.beams || 0) + 1; st.next = 2.2 + Math.random() * 2.6; }
+      if ((st.beam.dir > 0 && st.beam.x > MG.W + st.bw) || (st.beam.dir < 0 && st.beam.x < -st.bw)) { st.beam.on = false; st.beams = (st.beams || 0) + 1; st.next = (quietPatrol() ? 4.6 : 2.2) + Math.random() * 2.6; }
       if (st.hold && st.freeze <= 0 && Math.abs(st.beam.x - st.ix) < st.bw * 0.5) {
         st.spot++; st.freeze = 1.3; st.hold = false; AU.play('spotted'); MG.shake(0.5); MG.pop('SPOTTED!', st.ix, st.gy - 70, '#ff8a7a');
         if (st.spot >= 3) { st.phase = 'done'; MG.finish(0, { ok: false, spotted: st.spot, label: 'Caught!', lines: [['The constable', 'is suspicious']] }); return; }
@@ -3851,6 +3908,7 @@ MGDEF.bake = {
     st.t += dt; st.tot += dt; st.zc = 0.62 + Math.sin(st.t * 0.9) * 0.1;
     st.temp = clamp(st.temp + (st.hold ? 0.5 : -0.32) * dt + (Math.random() - 0.5) * 0.02, 0, 1);
     const lo = st.zc - st.zw / 2, hi = st.zc + st.zw / 2;
+    bakerCue(st, st.temp >= lo && st.temp <= hi, dt);
     if (st.temp >= lo && st.temp <= hi) { st.baked += dt / 8; st.inz += dt; } else if (st.temp > hi) { st.burn += dt * 0.14; st.baked += dt / 12; } else st.baked += dt / 30;
     if (st.hold) { st.snd -= dt; if (st.snd <= 0) { st.snd = 0.3; AU.play('fire'); } }
     if (Math.random() < st.temp * 0.6) st.emb.push({ x: st.cx + (Math.random() - 0.5) * 50, y: st.cy + 30, v: 20 + Math.random() * 30, l: 1 });
@@ -3866,7 +3924,14 @@ MGDEF.bake = {
     for (let i = 0; i < 14; i++) { const fx = cx - 26 + i * 4, h = 6 + T * 18 * (0.6 + 0.4 * Math.sin(MG.t * 9 + i * 1.7)); R(g, fx, cy + 36 - h, 3, h, i % 3 ? '#ff9a3c' : '#ffcf5a'); R(g, fx + 1, cy + 36 - h * 0.5, 1, h * 0.5, '#fff3cf'); }
     const b = clamp(st.baked, 0, 1), crust = st.burn > 0.3 ? '#3a2418' : st.burn > 0.12 ? '#7a4520' : b < 0.4 ? C.cr3 : b < 0.8 ? '#e2ad62' : C.cr2;
     R(g, cx - 32, cy + 12, 64, 2, C.ir2);
-    for (let i = 0; i < 3; i++) { const px = cx - 20 + i * 20; EL(g, px, cy + 8, 9, 4, '#8a8a96'); EL(g, px, cy + 6, 8, 4, crust); R(g, px - 2, cy + 5, 4, 1, C.cr0); }
+    for (let i = 0; i < 3; i++) {
+      const px = cx - 20 + i * 20;
+      EL(g, px, cy + 8, 9, 4, '#8a8a96');
+      EL(g, px, cy + 6, 8, 4, crust);
+      if (G.village.dough) drawVent(G.village.dough.vent, (x, y, u, v) => LN(g, px - 8 + x, cy + y, px - 8 + u, cy + v, C.cr0));
+      else R(g, px - 2, cy + 5, 4, 1, C.cr0);
+    }
+    drawBakerSteam(g, st);
     for (const e of st.emb) R(g, e.x, e.y, 1, 1, e.l > 0.5 ? '#ffcf5a' : '#ff7a3a');
     const tx = MG.W - 30, ty0 = cy - 70, th = 140;
     R(g, tx - 6, ty0 - 4, 12, th + 16, '#1a1220'); R(g, tx - 3, ty0, 6, th, '#e8dcc0');
@@ -3925,7 +3990,7 @@ function continueGame() {
   UI.fade('Day ' + G.day, { day: 'Morning', evening: 'Evening', night: 'Night' }[ph], () => {
     goScene('out', 20.6, 18.05, 'd'); MUSIC.play(ph); UI.hud(); updateObjective();
     if (ph === 'day') { if (G.job) { if (G.ringing) ringLoop(); } else if (G.jobsLeft > 0) scheduleJob(1.5, false); }
-    if (ph === 'evening') { RUSH.done = false; RUSH.active = false; }
+    if (ph === 'evening') { RUSH.done = false; RUSH.active = false; if (G.today.rush) later(2, toNight); }
   });
 }
 function boot() {
@@ -3955,6 +4020,9 @@ function boot() {
     worldTap(e.clientX, e.clientY);
   });
   cv.addEventListener('pointercancel', () => { pd = null; });
+  // A world tap can open a sheet on pointerup. Suppress the synthetic mouse
+  // click that mobile browsers would deliver to the newly exposed controls.
+  cv.addEventListener('touchend', e => e.preventDefault(), { passive: false });
   window.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') { if (UI.dlgOpen) { e.preventDefault(); UI.tapDialog(); } }
     if (e.key === 'Escape' && UI.sheetOpen) UI.closeSheet();
