@@ -21,6 +21,7 @@ On GitHub Pages, progress is saved in this browser's local storage under `notacl
 | [`docs/DESIGN_BRIEF.md`](docs/DESIGN_BRIEF.md) | Original pitch, requirements, setting, and cast. |
 | [`docs/DEVELOPMENT_STATUS.md`](docs/DEVELOPMENT_STATUS.md) | Original build history, features, test coverage, and known limits. |
 | [`docs/CODE_MAP.md`](docs/CODE_MAP.md) | Source sections and entry points. |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Proposed development sequence, first playable story, and milestone playtests. |
 | [`docs/FUTURE_PLANS.md`](docs/FUTURE_PLANS.md) | Prior discussion, open questions, and uncommitted ideas. |
 
 GitHub Pages serves the root of `main` as a static site. There is no build step. GLOAM 2.5D renders the world in WebGL, the game paints its pixel art during startup, and Web Audio generates the music and effects. The builds load fonts from Google Fonts. The original split source files are no longer available.
